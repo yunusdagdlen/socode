@@ -166,6 +166,20 @@ pub(crate) fn refresh(cx: &mut App) -> gpui::Task<bool> {
     })
 }
 
+/// Opens System Settings at Full Disk Access unless SOCode has it, so the
+/// user can let it read Chrome's data. Only that access opens macOS's own
+/// privacy database, which tells.
+pub(crate) fn ask_full_disk_access(cx: &mut App) {
+    let Some(home) = std::env::var_os("HOME").filter(|_| cfg!(target_os = "macos") && !cfg!(test))
+    else {
+        return;
+    };
+    let tcc = PathBuf::from(home).join("Library/Application Support/com.apple.TCC/TCC.db");
+    if std::fs::File::open(tcc).is_err() {
+        cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
+    }
+}
+
 /// Chrome's logins for `origin` (`scheme://host[:port]`), by user name,
 /// as last read; empty while the setting is off.
 pub(crate) fn logins_for(origin: &str, cx: &mut App) -> Vec<SealedLogin> {

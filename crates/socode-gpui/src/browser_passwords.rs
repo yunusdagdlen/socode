@@ -793,14 +793,14 @@ impl BrowserPage {
         }
         // As the user's own "Fill as": Touch ID first, when asked for. The
         // tool answers at once, so it asks and the agent tries again.
+        let site = socode_core::browser::sites::host_of(&self.url);
         if vaults::fill_asks_owner(cx)
-            && !vaults::recently_authenticated(cx)
             && (vaults::with_vault(&store, cx, |vault| vault.logins(Some(&origin))))
                 .and_then(Result::ok)
                 .is_some_and(|logins| !logins.is_empty())
+            && !vaults::take_agent_fill(&site, cx)
         {
-            let site = socode_core::browser::sites::host_of(&self.url);
-            vaults::authorize_fill(&site, cx).detach();
+            vaults::authorize_agent_fill(&site, cx);
             return Err("filling a saved password needs the user's Touch ID; they were just asked to confirm it, so try again once they have (in a few seconds)".into());
         }
         vaults::with_vault(&store, cx, |vault| vault.credentials(&origin))
@@ -1337,6 +1337,12 @@ mod tests {
                 "an update"
             );
             page.save_offered(cx);
+            // The earlier Touch ID was for one fill: this one asks again.
+            let asked = page.agent_logins(cx).unwrap_err();
+            assert!(asked.contains("Touch ID"), "{asked}");
+        });
+        cx.run_until_parked();
+        page.update(cx, |page, cx| {
             assert_eq!(page.agent_logins(cx).unwrap()[0].password, "pw-5678");
         });
     }

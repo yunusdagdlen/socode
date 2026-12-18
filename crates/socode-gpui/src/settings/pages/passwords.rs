@@ -346,7 +346,7 @@ impl SettingsView {
             Some("browser-fill-touch-id"),
             false,
             "Use Touch ID when filling passwords",
-            Some("Filling a saved password into a page, yours or an agent's, asks for Touch ID or your Mac's password first, then not again for five minutes.".into()),
+            Some("Filling a saved password into a page, yours or an agent's, asks for Touch ID or your Mac's password first, every time.".into()),
             vec![self.toggle(
                 "browser-fill-touch-id",
                 "Use Touch ID when filling passwords",
@@ -359,7 +359,7 @@ impl SettingsView {
             Some("browser-fill-from-chrome"),
             false,
             "Fill passwords saved in Chrome",
-            Some("Sign-in fields also offer the logins Google Chrome saved, from all its profiles, read from Chrome as they are now; nothing is imported, and nothing is written to Chrome. The first fill asks the Keychain once for \"Chrome Safe Storage\": choose Always Allow. Agents cannot fill these.".into()),
+            Some("Sign-in fields also offer the logins Google Chrome saved, from all its profiles, read from Chrome as they are now; nothing is imported, and nothing is written to Chrome. Turning it on asks for Full Disk Access in System Settings, unless SOCode has it. The first fill asks the Keychain once for \"Chrome Safe Storage\": choose Always Allow. Agents cannot fill these.".into()),
             vec![self.toggle(
                 "browser-fill-from-chrome",
                 "Fill passwords saved in Chrome",
@@ -370,6 +370,7 @@ impl SettingsView {
                     this.update(cx, |p| p.browser_fill_from_chrome = on);
                     // Chrome's logins are ready by the next sign-in field.
                     if on {
+                        crate::browser::chrome_passwords::ask_full_disk_access(cx);
                         crate::browser::chrome_passwords::refresh(cx).detach();
                     }
                 },

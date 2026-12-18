@@ -30,6 +30,8 @@ pub(crate) struct Passwords {
     /// The last successful Touch ID check: reveals and copies within
     /// [`REAUTH_FOR`] ask no more.
     authenticated: Option<Instant>,
+    /// The site an agent may fill once, after the user's Touch ID for it.
+    agent_fill: Option<(String, Instant)>,
     /// Who waits for the unlocking under way.
     waiting: Vec<async_channel::Sender<VaultState>>,
     /// Bumped on every change, so views can tell.
@@ -50,6 +52,7 @@ pub(crate) fn init(dir: Option<PathBuf>, cx: &mut App) {
             state: VaultState::Locked,
             vaults: None,
             authenticated: None,
+            agent_fill: None,
             waiting: Vec::new(),
             revision: 0,
         }))));
@@ -250,12 +253,34 @@ pub(crate) fn fill_asks_owner(cx: &App) -> bool {
 }
 
 /// Asks for Touch ID before a saved password fills a page of `site`, when
-/// the setting asks for it; true once the fill may go ahead.
+/// the setting asks for it; true once the fill may go ahead. Every fill
+/// asks: an earlier check does not carry over to other fields or pages.
 pub(crate) fn authorize_fill(site: &str, cx: &mut App) -> gpui::Task<bool> {
     if !fill_asks_owner(cx) {
         return gpui::Task::ready(true);
     }
-    authenticate(&format!("fill in your password on {site}"), cx)
+    let answer = device_owner::ask(&format!("fill in your password on {site}"));
+    cx.spawn(async move |_| answer.recv().await.unwrap_or(false))
+}
+
+/// An agent's fill of `site` asks the user for Touch ID; once they confirm,
+/// the agent's next try on that site within a minute fills, once.
+pub(crate) fn authorize_agent_fill(site: &str, cx: &mut App) {
+    let passwords = global(cx);
+    let check = authorize_fill(site, cx);
+    let site = site.to_string();
+    cx.spawn(async move |_| {
+        if check.await {
+            passwords.borrow_mut().agent_fill = Some((site, Instant::now()));
+        }
+    })
+    .detach();
+}
+
+/// Whether the user confirmed an agent's fill of `site`; uses it up.
+pub(crate) fn take_agent_fill(site: &str, cx: &mut App) -> bool {
+    let granted = global(cx).borrow_mut().agent_fill.take();
+    granted.is_some_and(|(s, at)| s == site && at.elapsed() < Duration::from_secs(60))
 }
 
 mod device_owner {

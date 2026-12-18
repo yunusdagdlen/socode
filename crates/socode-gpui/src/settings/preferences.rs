@@ -148,8 +148,8 @@ pub(crate) struct Preferences {
     pub browser_offer_passwords: bool,
     /// Filling a saved password into a page ("Fill as", an agent's
     /// `browser_fill_login`) asks for Touch ID (or the account password)
-    /// first, at most once in five minutes, as Chrome's "Use Touch ID when
-    /// filling passwords". On by default.
+    /// first, every time, as Chrome's "Use Touch ID when filling
+    /// passwords". On by default.
     pub browser_fill_touch_id: bool,
     /// Sign-in fields also offer the logins saved in Google Chrome, read
     /// from Chrome when they fill (`browser/chrome_passwords.rs`). Off by
